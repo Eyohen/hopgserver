@@ -291,6 +291,18 @@ const deleteProduct = async (req, res) => {
       return res.status(404).json({ message: 'Product not found' });
     }
 
+    // If product has order items, preserve product name in order history before deleting
+    if (db.OrderItem) {
+      const orderItems = await db.OrderItem.findAll({ where: { productId: id } });
+      if (orderItems.length > 0) {
+        // Save product name to order items so order history is preserved
+        await db.OrderItem.update(
+          { productName: product.name, productId: null },
+          { where: { productId: id } }
+        );
+      }
+    }
+
     // Delete associated data first to avoid foreign key constraints
     try {
       // Delete reviews
@@ -298,18 +310,15 @@ const deleteProduct = async (req, res) => {
         await Review.destroy({ where: { productId: id } });
       }
 
-      // Delete cart items (if CartItem model exists)
-      if (db.CartItem) {
-        await db.CartItem.destroy({ where: { productId: id } });
+      // Delete cart items (model is named 'Cart', not 'CartItem')
+      if (db.Cart) {
+        await db.Cart.destroy({ where: { productId: id } });
       }
 
       // Delete wishlist items (if Wishlist model exists)
       if (db.Wishlist) {
         await db.Wishlist.destroy({ where: { productId: id } });
       }
-
-      // Note: We don't delete OrderItems as they are historical records
-      // If you need to prevent deletion when orders exist, add a check here
 
     } catch (cleanupError) {
       console.log('Error cleaning up associated records:', cleanupError.message);
@@ -330,11 +339,10 @@ const deleteProduct = async (req, res) => {
   } catch (error) {
     console.error('Error deleting product:', error);
     res.status(500).json({
-      message: 'Failed to delete product',
-      error: error.message,
-      details: error.name === 'SequelizeForeignKeyConstraintError'
-        ? 'Cannot delete product with existing orders'
-        : undefined
+      message: error.name === 'SequelizeForeignKeyConstraintError'
+        ? 'Cannot delete product: it has related records in the database'
+        : 'Failed to delete product',
+      error: error.message
     });
   }
 };

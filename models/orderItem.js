@@ -34,11 +34,16 @@ module.exports = (sequelize, DataTypes) => {
     },
     productId: {
       type: DataTypes.UUID,
-      allowNull: false,
+      allowNull: true,
       references: {
         model: 'Products',
         key: 'id'
-      }
+      },
+      onDelete: 'SET NULL'
+    },
+    productName: {
+      type: DataTypes.STRING,
+      allowNull: true
     },
     quantity: {
       type: DataTypes.INTEGER,
