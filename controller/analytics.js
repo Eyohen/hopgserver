@@ -5,14 +5,40 @@ const { Op } = require("sequelize");
 
 const getDashboardStats = async (req, res) => {
   try {
-    // Total sales
+    // Total sales (only from orders with successful payments)
     const totalSales = await Order.sum("total", {
-      where: { status: { [Op.not]: "cancelled" } },
+      where: {
+        status: { [Op.not]: "cancelled" },
+        id: {
+          [Op.in]: db.sequelize.literal(
+            `(SELECT "orderId" FROM "Payments" WHERE "status" = 'success')`
+          ),
+        },
+      },
     });
 
-    // Total orders
+    // Total orders (only orders with successful payments)
     const totalOrders = await Order.count({
-      where: { status: { [Op.not]: "cancelled" } },
+      where: {
+        status: { [Op.not]: "cancelled" },
+        id: {
+          [Op.in]: db.sequelize.literal(
+            `(SELECT "orderId" FROM "Payments" WHERE "status" = 'success')`
+          ),
+        },
+      },
+    });
+
+    // Total dumps (orders with pending payments)
+    const totalDumps = await Order.count({
+      where: {
+        status: { [Op.not]: "cancelled" },
+        id: {
+          [Op.in]: db.sequelize.literal(
+            `(SELECT "orderId" FROM "Payments" WHERE "status" = 'pending')`
+          ),
+        },
+      },
     });
 
     // Total users
@@ -143,6 +169,7 @@ const getDashboardStats = async (req, res) => {
         totalSales: totalSales || 0,
         totalOrders: totalOrders || 0,
         totalUsers: totalUsers || 0,
+        totalDumps: totalDumps || 0,
       },
       monthlyRevenue,
       topProducts,
