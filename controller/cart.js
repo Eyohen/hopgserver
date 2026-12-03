@@ -326,6 +326,13 @@ const addToCart = async (req, res) => {
         res.status(201).json({ message: 'Item added to cart', cartItem: newItem });
       }
     } else {
+      // A token was sent but optionalAuth couldn't resolve a user (expired/invalid
+      // token or deleted user). Tell the client so it can drop the stale token
+      // instead of misreporting this as a missing guest session.
+      if (req.headers.authorization) {
+        return res.status(401).json({ message: 'Session expired. Please log in again.' });
+      }
+
       // For guest users, return success but don't store in database
       // Frontend will handle guest cart storage
       if (!sessionId) {
